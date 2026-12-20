@@ -1,6 +1,7 @@
 'use client'
 
 import { getVersion } from '@tauri-apps/api/app'
+import { isTauri } from '@tauri-apps/api/core'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,7 +27,7 @@ export function AboutDialog({
   const [version, setVersion] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open || version) return
+    if (!open || version || !isTauri()) return
     let active = true
     void getVersion()
       .then((current) => {
@@ -54,8 +55,12 @@ export function AboutDialog({
         </div>
 
         <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-[11px]'>
-          <dt className='text-muted-foreground'>{t('about.version')}</dt>
-          <dd className='text-right font-medium'>{version ?? t('common.loading')}</dd>
+          {isTauri() && (
+            <>
+              <dt className='text-muted-foreground'>{t('about.version')}</dt>
+              <dd className='text-right font-medium'>{version ?? t('common.loading')}</dd>
+            </>
+          )}
           <dt className='text-muted-foreground'>{t('about.author')}</dt>
           <dd className='text-right font-medium'>{author}</dd>
         </dl>

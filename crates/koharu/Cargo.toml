@@ -16,7 +16,7 @@ license.workspace = true
 anyhow = { workspace = true }
 axum = { workspace = true }
 bytes = { workspace = true }
-clap = { workspace = true }
+clap = { workspace = true, features = ["env"] }
 console = { workspace = true }
 koharu-app = { workspace = true }
 koharu-metrics = { workspace = true }

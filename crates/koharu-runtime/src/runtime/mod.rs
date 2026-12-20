@@ -6,7 +6,7 @@ use std::{fmt::Display, hash::Hash, path::PathBuf};
 
 use anyhow::Result;
 
-use crate::{Device, Hardware};
+use crate::{Backend, Device, Hardware};
 use graph::{Component, Plan};
 use packages::{Diffusion, Llama};
 
@@ -59,7 +59,19 @@ impl Runtime {
     pub fn discover(features: impl IntoIterator<Item = Feature>) -> Result<Self> {
         let features = features.into_iter().collect::<Vec<_>>();
         let hardware = Hardware::discover();
+        let requested = match std::env::var("KOHARU_BACKEND").as_deref() {
+            Ok("auto") | Err(std::env::VarError::NotPresent) => None,
+            Ok("rocm") => Some(Backend::Rocm),
+            Ok("vulkan") => Some(Backend::Vulkan),
+            _ => anyhow::bail!("KOHARU_BACKEND must be auto, rocm or vulkan"),
+        };
+        tracing::info!(?requested, devices = ?hardware.devices, "discovered compute devices");
         for candidate in hardware.candidates() {
+            if let Some(required) = &requested
+                && candidate.device().is_none_or(|d| &d.backend != required)
+            {
+                continue;
+            }
             if let Some(plan) = Self::plan(&features, &candidate)? {
                 return Ok(Self {
                     plan,
@@ -67,7 +79,7 @@ impl Runtime {
                 });
             }
         }
-        anyhow::bail!("no device supports the requested runtime features")
+        anyhow::bail!("no device supports backend {requested:?} with runtime features {features:?}")
     }
 
     fn plan(features: &[Feature], hardware: &Hardware) -> Result<Option<Plan>> {

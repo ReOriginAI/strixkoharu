@@ -30,6 +30,43 @@ Koharu introduces a local-first workflow for manga translation, utilizing the po
 > [!NOTE]
 > Join our [Discord server](https://discord.gg/mHvHkxGnUY) for support and discussion.
 
+## Headless ROCm on Strix Halo
+
+This checkout builds the browser editor from PR #1112 at `4d68e22b` (Koharu 0.83.3). The server, WebSocket RPC, WASM canvas, import and export commands all come from that branch. The Ubuntu 24.04 image runs the upstream binary with `--headless`.
+
+From this directory on the AMD host, start the service with rootful containerd and BuildKit.
+
+```sh
+sudo nerdctl compose up -d --build
+sudo nerdctl compose logs -f koharu
+```
+
+The first launch downloads several GiB of native libraries from AMD and the Koharu releases. Model weights download on first use. The HTTP health check requests the exported editor after runtime initialization. For a direct readiness check, run `curl -fsS http://127.0.0.1:4000/index.html -o /dev/null` on the host.
+
+| Compose setting | Default | Purpose |
+| --- | --- | --- |
+| `KOHARU_BACKEND` | `rocm` | Require native HIP, select `vulkan`, or use upstream discovery with `auto` |
+| `KOHARU_HOST` / `KOHARU_PORT` | `0.0.0.0` / `4000` | Address and port inside the container |
+| `KOHARU_PUBLISH_ADDRESS` / `KOHARU_PUBLISH_PORT` | `0.0.0.0` / `4000` | Address and port on the host |
+
+Put overrides in a local `.env` beside `compose.yaml`, then run `sudo nerdctl compose up -d`. For example, `KOHARU_BACKEND=vulkan` selects Vulkan for llama.cpp and diffusion. In that mode the upstream Linux Torch package runs its models on CPU. Select ROCm for GPU inference with Torch OCR models, text detection and LaMa.
+
+In ROCm mode the startup log should show `ROCm gfx1151`, `Torch hip`, and `LibTorch HIP kernel verified`. Koharu checks the native HIP device, executes a tensor reduction there and reads the result before serving the editor. A missing device, incompatible library or failed kernel stops startup. For device errors, compare `ls -ln /dev/kfd /dev/dri` and `id` inside the container. Compose supplies video GID 44 and render GID 993 to user `koharu` (UID 10001).
+
+### LAN access over HTTP
+
+Open `http://<server-lan-ip>:4000` on the client. The editor automatically uses Canvas 2D over plain LAN HTTP. Open it with normal browser settings. ROCm inference still runs on the server. Use this on a trusted LAN since anyone who can reach the port can access the editor and HTTP traffic is unencrypted.
+
+### Published container
+
+Pushes to main publish `ghcr.io/<owner>/<repository>:latest`. To deploy it, set `KOHARU_IMAGE` to that image in `.env`, then run `sudo nerdctl compose pull` and `sudo nerdctl compose up -d --no-build`.
+
+### Projects, models and providers
+
+The `koharu-home` named volume holds projects under `Documents/Koharu`, configuration under `.koharu`, and model snapshots and runtime libraries under `.cache/koharu/packages`. Keep the volume when recreating the service. Browser imports upload images or archives to the server, and exports download to the client.
+
+Configure an OpenAI-compatible provider's base URL and API key in the editor preferences. The URL must be reachable from inside the container. Model discovery probes both OpenAI-compatible (`http://localhost:11434/v1` by default) and LM Studio (`http://localhost:1234`). Inside the container, these addresses refer to Koharu itself. If your model server runs elsewhere, set its address under the provider you use. An unreachable provider produces a model-list warning and other providers remain available. The container stores provider credentials in owner-only files under `.koharu/credentials` on the volume. These files contain plaintext secrets, so protect volume access and backups.
+
 ## Features
 
 - [Multi-format project management](https://koharu.rs/en/guides/projects) for raster images, archives, and PDFs with page sequencing
@@ -66,7 +103,7 @@ Vulkan is available on Windows and Linux as an alternative to CUDA and ROCm / HI
 
 ### WebGPU
 
-The editor canvas uses WebGPU and requires a current graphics driver even when inference runs on the CPU.
+The browser editor uses WebGPU in secure contexts where the browser exposes it. On ordinary LAN HTTP it uses Canvas 2D for page composition and editing.
 
 ### CPU
 

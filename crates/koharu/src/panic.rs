@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-pub fn install() {
+pub fn install(show_dialog: bool) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         previous(info);
@@ -22,14 +22,16 @@ pub fn install() {
             client.flush(Some(Duration::from_secs(2)));
         }
 
-        rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Error)
-            .set_title("Koharu has stopped")
-            .set_description(format!(
-                "Something went wrong and Koharu needs to close.\n\n{msg}\n\nat {location}"
-            ))
-            .set_buttons(rfd::MessageButtons::Ok)
-            .show();
+        if show_dialog {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("Koharu has stopped")
+                .set_description(format!(
+                    "Something went wrong and Koharu needs to close.\n\n{msg}\n\nat {location}"
+                ))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+        }
 
         std::process::exit(1);
     }));

@@ -7,10 +7,17 @@ pub struct Cli {
     pub(crate) download: bool,
     #[arg(long, help = "Force CPU even if GPU is available")]
     pub(crate) cpu: bool,
-    #[arg(short, long, value_name = "PORT", help = "Bind to a specific port")]
+    #[arg(
+        short,
+        long,
+        env = "KOHARU_PORT",
+        value_name = "PORT",
+        help = "Bind to a specific port"
+    )]
     pub(crate) port: Option<u16>,
     #[arg(
         long,
+        env = "KOHARU_HOST",
         help = "Bind the HTTP service to a specific host instead of 127.0.0.1"
     )]
     pub(crate) host: Option<String>,

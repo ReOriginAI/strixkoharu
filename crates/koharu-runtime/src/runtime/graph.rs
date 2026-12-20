@@ -144,6 +144,7 @@ impl Plan {
         })?;
         for node in order {
             let component = self.graph[node];
+            tracing::info!("activating {}", component.label());
             component.activate().await?;
             if let Component::Rocm(rocm) = component {
                 device.index = rocm.probe().await?;

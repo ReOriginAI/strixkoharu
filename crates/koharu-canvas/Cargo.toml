@@ -19,6 +19,7 @@ futures-channel = { workspace = true }
 js-sys = { workspace = true }
 koharu-rasterizer = { workspace = true }
 serde = { workspace = true }
+skrifa = { workspace = true }
 serde-wasm-bindgen = { workspace = true }
 vello = { workspace = true }
 wasm-bindgen = { workspace = true }

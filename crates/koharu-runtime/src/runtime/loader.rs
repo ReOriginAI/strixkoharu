@@ -1,11 +1,13 @@
 use std::{mem::forget, path::Path};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 pub(super) fn load(path: impl AsRef<Path>, global: bool) -> Result<()> {
     let path = path.as_ref();
-    let path = dunce::canonicalize(path)?;
-    let library = unsafe { open(&path, global) }?;
+    let path =
+        dunce::canonicalize(path).with_context(|| format!("cannot resolve {}", path.display()))?;
+    let library = unsafe { open(&path, global) }
+        .with_context(|| format!("cannot load {}", path.display()))?;
     forget(library);
     Ok(())
 }

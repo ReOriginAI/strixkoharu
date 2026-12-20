@@ -7,6 +7,8 @@
 #[cfg(any(target_arch = "wasm32", test))]
 mod cache;
 #[cfg(target_arch = "wasm32")]
+mod canvas2d;
+#[cfg(target_arch = "wasm32")]
 mod surface;
 #[cfg(target_arch = "wasm32")]
 mod web;

@@ -7,7 +7,7 @@ import { useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AboutDialog } from '@/components/app/AboutDialog'
-import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
+import { desktopPlatform, WindowControls } from '@/components/app/WindowChrome'
 import { call } from '@/lib/backend'
 import { selectableLayer } from '@/lib/geometry'
 import {
@@ -41,7 +41,7 @@ import { cn } from '@koharu/ui/lib/utils'
 export function TitleBar() {
   const { t } = useTranslation()
   const [aboutOpen, setAboutOpen] = useState(false)
-  const macOS = useMacOS()
+  const platform = desktopPlatform()
   const project = useProject().data
   const pagesQuery = usePages(Boolean(project))
   const pageQuery = usePage(Boolean(project))
@@ -59,6 +59,11 @@ export function TitleBar() {
     'menu.export',
   )
 
+  const openHelp = (url: string) => {
+    if (platform) void openUrl(url).catch(() => undefined)
+    else window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
   const run = (scope: Scope, operation: Operation = { operation: 'full' }) =>
     void call(commands.process, scope, operation).catch(() => undefined)
 
@@ -70,7 +75,7 @@ export function TitleBar() {
         data-tauri-drag-region='deep'
         className='relative flex h-10 shrink-0 items-center bg-[var(--surface-titlebar)] text-[12px]'
       >
-        {macOS ? (
+        {platform === 'macOS' ? (
           <div className='w-[84px] shrink-0' />
         ) : (
           <div className='relative z-10 flex h-full w-10 shrink-0 items-center justify-center rounded-br-lg'>
@@ -245,16 +250,10 @@ export function TitleBar() {
           <MenubarMenu>
             <MenubarTrigger>{t('menu.help')}</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem
-                onClick={() => void openUrl('https://discord.gg/mHvHkxGnUY').catch(() => undefined)}
-              >
+              <MenubarItem onClick={() => openHelp('https://discord.gg/mHvHkxGnUY')}>
                 {t('menu.discord')}
               </MenubarItem>
-              <MenubarItem
-                onClick={() =>
-                  void openUrl('https://github.com/koharu-rs/koharu').catch(() => undefined)
-                }
-              >
+              <MenubarItem onClick={() => openHelp('https://github.com/koharu-rs/koharu')}>
                 {t('menu.github')}
               </MenubarItem>
               <MenubarSeparator />
@@ -280,7 +279,7 @@ export function TitleBar() {
           )}
         </div>
 
-        {!macOS && <WindowControls />}
+        {platform === 'other' && <WindowControls />}
       </header>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
     </>

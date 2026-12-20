@@ -4788,6 +4788,7 @@ dependencies = [
  "koharu-rasterizer",
  "serde",
  "serde-wasm-bindgen",
+ "skrifa 0.47.0",
  "vello",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -5111,6 +5112,7 @@ dependencies = [
  "linux-keyutils-keyring-store",
  "secrecy",
  "serde",
+ "tempfile",
 ]
 
 [[package]]

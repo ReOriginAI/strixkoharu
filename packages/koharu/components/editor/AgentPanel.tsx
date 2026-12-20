@@ -1,7 +1,7 @@
 'use client'
 
 import { Bot, CircleStop, LogOut, Send, Sparkles } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { call } from '@/lib/backend'
@@ -39,6 +39,7 @@ export function AgentPanel() {
   const [status, setStatus] = useState<AgentStatus | null>(null)
   const [loginEvent, setLoginEvent] = useState<LoginEvent | null>(null)
   const [loggingIn, setLoggingIn] = useState(false)
+  const nextMessageId = useRef(0)
   const [messages, setMessages] = useState<ConversationMessage[]>([])
   const [prompt, setPrompt] = useState('')
   const [running, setRunning] = useState<RunId | null>(null)
@@ -277,8 +278,8 @@ export function AgentPanel() {
   async function send() {
     const message = prompt.trim()
     if (!message || running) return
-    const id = crypto.randomUUID()
-    const assistant = crypto.randomUUID()
+    const id = String(++nextMessageId.current)
+    const assistant = String(++nextMessageId.current)
     let settled = false
     setPrompt('')
     setMessages((current) => [

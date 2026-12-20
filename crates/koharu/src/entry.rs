@@ -24,7 +24,7 @@ pub async fn run(context: tauri::Context<CefRuntime>) -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     let _guard = crate::sentry::initialize();
-    crate::panic::install();
+    crate::panic::install(!cli.headless && !cli.download);
     let filter = filter_fn(|metadata| metadata.target() != "koharu_metrics");
     tracing::subscriber::set_global_default(
         tracing_subscriber::registry()

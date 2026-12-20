@@ -10,8 +10,9 @@ import {
 import userEvent from '@testing-library/user-event'
 import { ThemeProvider } from 'next-themes'
 import { StrictMode, type ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { StartupView } from '@/components/app/StartupView'
 import { TitleBar } from '@/components/app/TitleBar'
 import { WindowControls } from '@/components/app/WindowChrome'
 import { ActivityCenter } from '@/components/editor/ActivityCenter'
@@ -244,6 +245,21 @@ function SettingsNavigationHarness() {
 }
 
 describe('greenfield editor', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens the startup and editor title bars in a plain browser', () => {
+    nativeWindow.isMaximized.mockClear()
+    const view = render(
+      <>
+        <StartupView />
+        <TitleBar />
+      </>,
+    )
+    expect(view.container.querySelector('[data-window-resize-handle]')).toBeNull()
+    expect(nativeWindow.isMaximized).not.toHaveBeenCalled()
+    expect(screen.getByRole('menuitem', { name: 'File' })).toBeVisible()
+  })
+
   it('registers one native resize listener in React strict mode', async () => {
     const unlisten = vi.fn()
     nativeWindow.onResized.mockClear()
@@ -416,6 +432,7 @@ describe('greenfield editor', () => {
   )
 
   it('opens community links through the Tauri opener plugin', async () => {
+    vi.stubGlobal('isTauri', true)
     nativeOpenUrl.mockClear()
     const user = userEvent.setup()
     render(<TitleBar />)
@@ -430,6 +447,7 @@ describe('greenfield editor', () => {
   })
 
   it('shows the current version and author in About', async () => {
+    vi.stubGlobal('isTauri', true)
     const user = userEvent.setup()
     render(<TitleBar />)
 

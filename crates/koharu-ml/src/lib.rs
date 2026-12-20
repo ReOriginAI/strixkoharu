@@ -52,12 +52,32 @@ pub async fn init() -> anyhow::Result<()> {
                 .await
                 .context("failed to initialize runtimes")?;
 
-            LLAMA
+            if device.backend == Backend::Rocm {
+                // LibTorch exposes its HIP device through the CUDA API. Read back the
+                // reduction so an incompatible kernel fails before the server is ready.
+                let index = device.index;
+                anyhow::ensure!(
+                    (index as i64) < torch::Cuda::device_count(),
+                    "LibTorch cannot address HIP device {index}"
+                );
+                let sum = torch::Tensor::f_from_slice(&[1.0_f32, 2.0])?
+                    .f_to_device(torch::Device::Cuda(index))?
+                    .f_sum(torch::Kind::Float)?
+                    .f_double_value(&[])?;
+                anyhow::ensure!(sum == 3.0, "LibTorch HIP reduction returned {sum}");
+                tracing::info!(index, target = ?device.target(), "LibTorch HIP kernel verified");
+            }
+
+            let llama = LLAMA
                 .get_or_try_init(|| async {
                     koharu_llama::send_logs_to_tracing(koharu_llama::LogOptions::default());
                     LlamaBackend::init().context("failed to initialize llama.cpp backend")
                 })
                 .await?;
+            anyhow::ensure!(
+                device.backend != Backend::Rocm || llama.supports_gpu_offload(),
+                "llama.cpp cannot offload to the selected ROCm device"
+            );
             DIFFUSION
                 .get_or_try_init(|| async {
                     koharu_diffusion::send_logs_to_tracing()

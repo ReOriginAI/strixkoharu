@@ -69,8 +69,34 @@ static CREDENTIAL_STORE: LazyLock<Result<(), String>> = LazyLock::new(|| {
     Ok(())
 });
 
+/// Headless containers may opt into an owner-only directory on a persistent volume.
+#[cfg(target_os = "linux")]
+fn credential_file(key: &str) -> anyhow::Result<Option<std::path::PathBuf>> {
+    let Some(root) = std::env::var_os("KOHARU_CREDENTIAL_DIR") else {
+        return Ok(None);
+    };
+    let root = std::path::PathBuf::from(root);
+    anyhow::ensure!(root.is_absolute(), "KOHARU_CREDENTIAL_DIR must be absolute");
+    anyhow::ensure!(
+        !key.is_empty()
+            && key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
+        "invalid credential name"
+    );
+    Ok(Some(root.join(key)))
+}
+
 /// Load a Koharu secret by key, returning `None` when no credential exists.
 pub fn get(key: &str) -> anyhow::Result<Option<SecretString>> {
+    #[cfg(target_os = "linux")]
+    if let Some(path) = credential_file(key)? {
+        return match std::fs::read_to_string(path) {
+            Ok(value) => Ok(Some(value.into())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        };
+    }
     let entry = entry(key)?;
     match entry.get_password() {
         Ok(value) => Ok(Some(SecretString::from(value))),
@@ -81,12 +107,29 @@ pub fn get(key: &str) -> anyhow::Result<Option<SecretString>> {
 
 /// Store a Koharu secret by key.
 pub fn set(key: &str, secret: &SecretString) -> anyhow::Result<()> {
+    #[cfg(target_os = "linux")]
+    if let Some(path) = credential_file(key)? {
+        use std::io::Write;
+        let mut file =
+            tempfile::NamedTempFile::new_in(path.parent().expect("credential directory"))?;
+        file.write_all(secret.expose_secret().as_bytes())?;
+        file.persist(path)?;
+        return Ok(());
+    }
     entry(key)?.set_password(secret.expose_secret())?;
     Ok(())
 }
 
 /// Delete a Koharu secret by key. Missing credentials are treated as success.
 pub fn delete(key: &str) -> anyhow::Result<()> {
+    #[cfg(target_os = "linux")]
+    if let Some(path) = credential_file(key)? {
+        return match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.into()),
+        };
+    }
     match entry(key)?.delete_credential() {
         Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
         Err(error) => Err(error.into()),

@@ -1,7 +1,7 @@
 'use client'
 
+import { createCanvas2D, type Canvas2DModule } from './canvas2d'
 import { commands } from './protocol'
-
 import type { CanvasPagePreparation, Point, TransformFrame } from './protocol'
 
 export type CanvasColor = [number, number, number, number]
@@ -80,7 +80,7 @@ interface CanvasHandle {
   free(): void
 }
 
-interface CanvasModule {
+interface CanvasModule extends Canvas2DModule {
   default(): Promise<unknown>
   createCanvas(element: HTMLCanvasElement): Promise<CanvasHandle>
 }
@@ -94,7 +94,9 @@ export async function createCanvas(
   onDeviceLost: (reason: string) => void,
 ): Promise<Canvas> {
   const module = await loadCanvasModule()
+  if (!window.isSecureContext || !navigator.gpu) return createCanvas2D(element, module)
   const canvas = await module.createCanvas(element)
+  element.dataset.renderer = 'webgpu'
   let transformSequence = 0
   let disposed = false
   let stagedManifest: { token: number; bytes: Uint8Array } | null = null

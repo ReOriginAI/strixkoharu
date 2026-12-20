@@ -1,0 +1,22 @@
+services:
+  koharu:
+    build: .
+    image: "${KOHARU_IMAGE:-koharu-headless-rocm:0.83.3}"
+    ports:
+      - "${KOHARU_PUBLISH_ADDRESS:-0.0.0.0}:${KOHARU_PUBLISH_PORT:-4000}:${KOHARU_PORT:-4000}"
+    environment:
+      KOHARU_HOST: "${KOHARU_HOST:-0.0.0.0}"
+      KOHARU_PORT: "${KOHARU_PORT:-4000}"
+      KOHARU_BACKEND: "${KOHARU_BACKEND:-rocm}"
+    group_add:
+      - "44"
+      - "993"
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    volumes:
+      - koharu-home:/home/koharu
+    restart: unless-stopped
+
+volumes:
+  koharu-home: {}

@@ -546,6 +546,10 @@ impl Host {
 
 /// Downloads and initializes process-wide native runtimes without starting HTTP or GUI.
 pub async fn prepare_runtime(cpu: bool) -> Result<koharu_ml::Device> {
+    anyhow::ensure!(
+        !cpu || std::env::var_os("KOHARU_BACKEND").is_none_or(|value| value == "auto"),
+        "--cpu conflicts with an explicit GPU backend"
+    );
     koharu_ml::init()
         .await
         .context("failed to initialize the ML runtime")?;
@@ -589,13 +593,15 @@ where
 {
     type Rejection = ApiError;
 
-    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+    async fn from_request(mut req: Request, state: &S) -> Result<Self, Self::Rejection> {
         let content_type = req
             .headers()
             .get(CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .unwrap_or("");
         if content_type.starts_with("multipart/form-data") {
+            // Image archives and multi-page projects routinely exceed Axum's JSON limit.
+            axum::extract::DefaultBodyLimit::max(1024 * 1024 * 1024).apply(&mut req);
             let multipart = Multipart::from_request(req, state)
                 .await
                 .map_err(|error| ApiError(error.to_string()))?;
@@ -619,7 +625,7 @@ async fn parse_multipart<T: DeserializeOwned>(
     let mut extra = serde_json::Map::new();
     let mut uploaded = Vec::new();
 
-    while let Some(field) = multipart
+    while let Some(mut field) = multipart
         .next_field()
         .await
         .map_err(|error| ApiError(error.to_string()))?
@@ -628,12 +634,23 @@ async fn parse_multipart<T: DeserializeOwned>(
         if name == "files" {
             let raw_name = field.file_name().unwrap_or("upload").to_string();
             let safe = safe_filename(&raw_name);
-            let data = field
-                .bytes()
+            let path = unique_path(dir.path(), &safe);
+            let mut file = tokio::fs::File::create(&path)
                 .await
                 .map_err(|error| ApiError(error.to_string()))?;
-            let path = unique_path(dir.path(), &safe);
-            std::fs::write(&path, &data).map_err(|error| ApiError(error.to_string()))?;
+            use tokio::io::AsyncWriteExt as _;
+            while let Some(chunk) = field
+                .chunk()
+                .await
+                .map_err(|error| ApiError(error.to_string()))?
+            {
+                file.write_all(&chunk)
+                    .await
+                    .map_err(|error| ApiError(error.to_string()))?;
+            }
+            file.flush()
+                .await
+                .map_err(|error| ApiError(error.to_string()))?;
             uploaded.push(path);
         } else {
             let text = field

@@ -1,6 +1,7 @@
 'use client'
 
 import { QueryClientProvider } from '@tanstack/react-query'
+import { isTauri } from '@tauri-apps/api/core'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { I18nextProvider } from 'react-i18next'
 
@@ -123,7 +124,7 @@ function StartupBoundary({ children }: { children: ReactNode }) {
   return initialized ? (
     <>
       {children}
-      <Updater />
+      {isTauri() && <Updater />}
     </>
   ) : (
     <StartupView />

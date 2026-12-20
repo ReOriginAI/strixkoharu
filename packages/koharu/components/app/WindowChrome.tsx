@@ -1,5 +1,6 @@
 'use client'
 
+import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
@@ -16,17 +17,12 @@ const resizeHandles = [
   { direction: 'SouthWest', className: 'bottom-0 left-0 size-2 cursor-sw-resize' },
 ] as const
 
-export function useMacOS() {
-  const [macOS, setMacOS] = useState(false)
-
-  useEffect(() => {
-    setMacOS(
-      navigator.userAgent.includes('Macintosh') ||
-        navigator.platform.toLowerCase().startsWith('mac'),
-    )
-  }, [])
-
-  return macOS
+export function desktopPlatform() {
+  if (!isTauri()) return null
+  return navigator.userAgent.includes('Macintosh') ||
+    navigator.platform.toLowerCase().startsWith('mac')
+    ? 'macOS'
+    : 'other'
 }
 
 export function WindowControls() {
